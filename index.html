@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>مستشفى صدر دمنهور</title>
+<meta name="description" content="بوابة الدخول على نظام مستشفى صدر دمنهور">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0b1324">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="صدر دمنهور">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+  :root { --bg:#0b1324; --card:#111c33; --line:#1f2d4d; --txt:#e6edf7; --muted:#93a3bf;
+          --blue:#0077b6; --cyan:#00b4d8; --ok:#22c55e; --err:#ef4444; }
+  * { box-sizing:border-box; }
+  html,body { height:100%; margin:0; }
+  body { font-family: "Segoe UI", Tahoma, "Noto Sans Arabic", Arial, sans-serif; color:var(--txt);
+         background: radial-gradient(1200px 600px at 50% -10%, #12305a 0%, var(--bg) 60%);
+         display:flex; align-items:center; justify-content:center; padding:24px; }
+  .card { width:100%; max-width:420px; background:var(--card); border:1px solid var(--line);
+          border-radius:22px; padding:30px 24px; text-align:center; box-shadow:0 20px 50px rgba(0,0,0,.35); }
+  .logo { width:120px; height:120px; border-radius:50%; background:#fff; padding:4px;
+          box-shadow:0 8px 24px rgba(0,180,216,.25); }
+  h1 { font-size:1.45rem; margin:18px 0 4px; }
+  .sub { color:var(--muted); margin:0 0 22px; font-size:.95rem; }
+  .status { display:flex; align-items:center; justify-content:center; gap:10px; min-height:28px; font-weight:600; }
+  .spinner { width:20px; height:20px; border-radius:50%; border:3px solid #2a3b5f; border-top-color:var(--cyan);
+             animation:spin .8s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .dot { width:12px; height:12px; border-radius:50%; }
+  .btn { display:block; width:100%; margin-top:22px; padding:15px; border:0; border-radius:14px; cursor:pointer;
+         font:inherit; font-size:1.05rem; font-weight:700; color:#fff; text-decoration:none;
+         background:linear-gradient(135deg, var(--blue), var(--cyan)); }
+  .btn.secondary { background:transparent; border:1px solid var(--line); color:var(--txt); margin-top:10px; }
+  .meta { color:var(--muted); font-size:.82rem; margin-top:16px; line-height:1.7; }
+  .hint { margin-top:22px; padding:14px; border-radius:14px; background:#0d1830; border:1px dashed var(--line);
+          color:var(--muted); font-size:.85rem; line-height:1.8; text-align:right; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<main class="card">
+  <img class="logo" src="icon-512.png" alt="شعار مستشفى صدر دمنهور">
+  <h1>مستشفى صدر دمنهور</h1>
+  <p class="sub">بوابة الدخول على نظام المستشفى</p>
+
+  <div class="status" id="status"><span class="spinner"></span><span>جاري البحث عن رابط السيستم…</span></div>
+
+  <a class="btn hidden" id="go" href="#">🚀 دخول للسيستم</a>
+  <button class="btn secondary hidden" id="retry" type="button">🔄 حاول تاني</button>
+
+  <div class="meta" id="meta"></div>
+
+  <div class="hint" id="hint">
+    📱 <b>عشان تعمل أيقونة على الموبايل:</b><br>
+    • أندرويد (Chrome): القائمة ⋮ ← <b>إضافة إلى الشاشة الرئيسية</b><br>
+    • آيفون (Safari): زر المشاركة ⬆️ ← <b>إضافة إلى الشاشة الرئيسية</b>
+  </div>
+</main>
+
+<script>
+  // The hospital PC writes its current public link into url.json on every start-up.
+  const OWNER = "eslamalifarag161", REPO = "damanhour-chest", FILE = "url.json";
+  const SOURCES = [
+    // GitHub API: always the latest commit (no CDN cache)
+    () => fetch(`https://api.github.com/repos/${OWNER}/${REPO}/contents/${FILE}?ref=main&t=${Date.now()}`,
+                { cache: "no-store", headers: { Accept: "application/vnd.github.raw+json" } }),
+    // Fallback: the copy published with this site
+    () => fetch(`${FILE}?t=${Date.now()}`, { cache: "no-store" }),
+  ];
+  const AUTO_REDIRECT = !new URLSearchParams(location.search).has("stay");
+
+  const $ = (id) => document.getElementById(id);
+  const setStatus = (html) => { $("status").innerHTML = html; };
+  const fmt = (iso) => {
+    try { return new Date(iso).toLocaleString("ar-EG", { dateStyle: "medium", timeStyle: "short" }); }
+    catch { return iso; }
+  };
+
+  async function readLink() {
+    for (const src of SOURCES) {
+      try {
+        const res = await src();
+        if (!res.ok) continue;
+        const data = await res.json();
+        if (data && /^https:\/\//.test(data.url || "")) return data;
+      } catch (e) { /* try the next source */ }
+    }
+    return null;
+  }
+
+  async function start() {
+    $("go").classList.add("hidden"); $("retry").classList.add("hidden"); $("meta").textContent = "";
+    setStatus('<span class="spinner"></span><span>جاري البحث عن رابط السيستم…</span>');
+
+    const data = await readLink();
+    if (!data) {
+      setStatus('<span class="dot" style="background:var(--err)"></span><span>مش قادر أوصل للرابط دلوقتي</span>');
+      $("meta").textContent = "اتأكد إن النت شغال على الموبايل وحاول تاني.";
+      $("retry").classList.remove("hidden");
+      return;
+    }
+
+    $("go").href = data.url;
+    $("go").classList.remove("hidden");
+    $("retry").classList.remove("hidden");
+    $("meta").innerHTML = `آخر تشغيل لجهاز المستشفى: <b>${fmt(data.updated)}</b><br>` +
+      "لو الصفحة فتحت برسالة خطأ من Cloudflare، يبقى جهاز المستشفى مقفول أو النت فاصل عنده.";
+
+    if (AUTO_REDIRECT) {
+      setStatus('<span class="dot" style="background:var(--ok)"></span><span>تم! جاري فتح السيستم…</span>');
+      setTimeout(() => location.replace(data.url), 900);
+    } else {
+      setStatus('<span class="dot" style="background:var(--ok)"></span><span>الرابط جاهز</span>');
+    }
+  }
+
+  $("retry").addEventListener("click", start);
+  // Hide the "add icon" hint when already opened from the home-screen icon
+  if (matchMedia("(display-mode: standalone)").matches || navigator.standalone) $("hint").classList.add("hidden");
+  start();
+</script>
+</body>
+</html>
